@@ -1,0 +1,21 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Профили пользователей: каждый авторизованный юзер
+    // может читать и писать ТОЛЬКО свой собственный документ.
+    // uid документа должен совпадать с uid того, кто делает запрос.
+    match /users/{uid} {
+      allow read, write: if request.auth != null
+                         && request.auth.uid == uid;
+    }
+
+    // Всё остальное — закрыто по умолчанию.
+    // Когда добавишь новые коллекции (например, partii, leaderboard, rooms),
+    // допиши для них отдельные match-блоки с нужными правилами.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

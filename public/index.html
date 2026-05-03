@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChessKZ — Шахматная платформа</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=JetBrains+Mono:wght@300;400;600&display=swap" rel="stylesheet">
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<style>
+:root {
+  --bg: #0a0a0f;
+  --surface: #12121a;
+  --surface2: #1a1a28;
+  --border: #2a2a40;
+  --gold: #c9a227;
+  --gold-light: #f0c040;
+  --gold-dim: #7a6015;
+  --white: #f0ede6;
+  --gray: #6b6b80;
+  --green: #4caf7d;
+  --red: #e05252;
+  --blue: #4a7fe0;
+  --accent: #8b5cf6;
+  --light-sq: #f0d9b5;
+  --dark-sq: #b58863;
+  --highlight: rgba(201,162,39,0.45);
+  --move-dot: rgba(0,0,0,0.22);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--white);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+/* HEADER */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 100;
+}
+.logo {
+  font-family: 'Playfair Display', serif;
+  font-size: 22px; font-weight: 900;
+  color: var(--gold);
+  letter-spacing: -1px;
+}
+.logo span { color: var(--white); }
+nav { display: flex; gap: 6px; }
+nav button {
+  background: none; border: 1px solid transparent;
+  color: var(--gray); padding: 6px 14px; border-radius: 6px;
+  cursor: pointer; font-family: inherit; font-size: 12px; transition: all .2s;
+}
+nav button.active, nav button:hover {
+  border-color: var(--border); color: var(--white); background: var(--surface2);
+}
+nav button.active { color: var(--gold); border-color: var(--gold-dim); }
+.header-right { display: flex; align-items: center; gap: 10px; }
+.coins {
+  background: var(--surface2); border: 1px solid var(--gold-dim);
+  border-radius: 20px; padding: 4px 12px;
+  color: var(--gold); font-size: 12px;
+}
+.btn-pro {
+  background: linear-gradient(135deg, var(--gold), #e0a800);
+  color: #1a1000; border: none; padding: 6px 16px; border-radius: 6px;
+  font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  transition: transform .15s;
+}
+.btn-pro:hover { transform: scale(1.04); }
+
+/* TABS */
+.tab-content { display: none; }
+.tab-content.active { display: flex; }
+
+/* ============ GAME TAB ============ */
+#tab-game {
+  flex-direction: row; min-height: calc(100vh - 53px);
+}
+/* LEFT PANEL */
+.left-panel {
+  width: 220px; background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 0;
+  flex-shrink: 0;
+}
+.player-card {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.player-card .name { font-weight: 600; color: var(--white); }
+.player-card .rating { color: var(--gold); font-size: 11px; }
+.player-card .avatar {
+  width: 38px; height: 38px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--blue));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; margin-bottom: 6px;
+}
+.clock-display {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 14px; margin: 0 12px 12px;
+  text-align: center;
+}
+.clock-display.active { border-color: var(--green); }
+.clock-display .time {
+  font-size: 28px; font-weight: 300;
+  color: var(--white); letter-spacing: 2px;
+}
+.game-controls {
+  padding: 10px 12px; border-top: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.btn {
+  background: var(--surface2); border: 1px solid var(--border);
+  color: var(--white); padding: 7px 12px; border-radius: 6px;
+  cursor: pointer; font-family: inherit; font-size: 11px;
+  transition: all .15s; text-align: center;
+}
+.btn:hover { border-color: var(--gray); }
+.btn.danger { border-color: var(--red); color: var(--red); }
+.btn.success { border-color: var(--green); color: var(--green); }
+.btn.primary {
+  background: var(--gold); color: #1a1000;
+  border-color: var(--gold); font-weight: 600;
+}
+.btn.primary:hover { background: var(--gold-light); }
+
+/* BOARD AREA */
+.board-area {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: var(--bg);
+  flex-direction: column; gap: 8px;
+}
+.board-wrap {
+  position: relative;
+}
+.coords-left {
+  position: absolute; left: -22px; top: 0; height: 100%;
+  display: flex; flex-direction: column; justify-content: space-around;
+  font-size: 11px; color: var(--gray);
+}
+.coords-bottom {
+  display: flex; justify-content: space-around;
+  font-size: 11px; color: var(--gray); padding: 2px 0;
+}
+#board {
+  display: grid; grid-template-columns: repeat(8, 1fr);
+  border: 2px solid var(--border);
+  border-radius: 2px; overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0,0,0,.7);
+  user-select: none;
+}
+.sq {
+  width: 72px; height: 72px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 46px; cursor: pointer; position: relative;
+  transition: background .1s;
+}
+.sq.light { background: var(--light-sq); }
+.sq.dark  { background: var(--dark-sq); }
+.sq.selected { background: var(--highlight) !important; }
+.sq.last-move { background: rgba(201,162,39,0.25) !important; }
+.sq.legal::after {
+  content: '';
+  position: absolute;
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  background: var(--move-dot);
+  pointer-events: none;
+}
+.sq.legal-capture::after {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 0;
+  border: 5px solid rgba(0,0,0,0.2);
+  background: transparent;
+  pointer-events: none;
+}
+.sq:hover { filter: brightness(1.07); }
+.piece { line-height: 1; pointer-events: none; }
+
+/* Черные фигуры получают чёрный цвет через CSS */
+.piece-black {
+  color: #1a1a1a;
+  text-shadow: 0 0 2px rgba(255,255,255,0.4);
+  filter: drop-shadow(0 1px 1px rgba(255,255,255,0.3));
+}
+.piece-white {
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+}
+
+/* STATUS BAR */
+.status-bar {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 16px;
+  font-size: 12px; color: var(--gray); text-align: center;
+  min-width: 576px;
+}
+.status-bar .highlight { color: var(--gold); font-weight: 600; }
+
+/* RIGHT PANEL */
+.right-panel {
+  width: 280px; background: var(--surface);
+  border-left: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  flex-shrink: 0;
+}
+.panel-section {
+  border-bottom: 1px solid var(--border);
+  padding: 12px 14px;
+}
+.panel-section h3 {
+  font-family: 'Playfair Display', serif;
+  font-size: 14px; color: var(--gold);
+  margin-bottom: 8px;
+}
+.move-list {
+  height: 200px; overflow-y: auto;
+  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+}
+.move-row {
+  display: grid; grid-template-columns: 28px 1fr 1fr;
+  gap: 4px; padding: 2px 0;
+  font-size: 11px;
+}
+.move-row .num { color: var(--gray); }
+.move-row span { cursor: pointer; padding: 2px 4px; border-radius: 3px; font-weight: 500; }
+.move-row span:hover { background: var(--surface2); color: var(--gold); }
+.move-row span.current-move { background: var(--gold-dim); color: var(--gold-light); border-radius: 3px; }
+/* AI Coach */
+.coach-box {
+  background: var(--surface2); border-radius: 6px;
+  padding: 10px; font-size: 11px; color: var(--gray);
+  line-height: 1.6; min-height: 60px;
+}
+.coach-box .coach-msg { color: var(--white); }
+.coach-box .good { color: var(--green); }
+.coach-box .bad { color: var(--red); }
+/* MODE SELECT */
+.mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mode-btn {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 8px; text-align: center;
+  cursor: pointer; transition: all .15s; font-family: inherit;
+  color: var(--white); font-size: 10px;
+}
+.mode-btn:hover, .mode-btn.active {
+  border-color: var(--gold); color: var(--gold);
+}
+.mode-btn .icon { font-size: 20px; display: block; margin-bottom: 3px; }
+/* Captured */
+.captured { font-size: 16px; min-height: 20px; }
+
+/* ============ EXERCISES TAB ============ */
+#tab-exercises {
+  flex-direction: column; padding: 32px 48px;
+}
+.ex-header { margin-bottom: 28px; }
+.ex-filter { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+.ex-filter-btn {
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--gray); padding: 5px 14px; border-radius: 20px;
+  cursor: pointer; font-family: inherit; font-size: 11px; transition: all .15s;
+}
+.ex-filter-btn:hover, .ex-filter-btn.active {
+  border-color: var(--gold); color: var(--gold); background: var(--surface2);
+}
+.ex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+.ex-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 20px;
+  cursor: pointer; transition: all .2s;
+  position: relative; overflow: hidden;
+}
+.ex-card:hover { border-color: var(--gold-dim); transform: translateY(-2px); box-shadow: 0 8px 32px rgba(0,0,0,0.4); }
+.ex-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 3px;
+}
+.ex-card.difficulty-easy::before { background: var(--green); }
+.ex-card.difficulty-medium::before { background: var(--gold); }
+.ex-card.difficulty-hard::before { background: var(--red); }
+.ex-card.difficulty-expert::before { background: var(--accent); }
+.ex-card .ex-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 16px; color: var(--white); margin-bottom: 6px;
+}
+.ex-card .ex-desc { color: var(--gray); font-size: 11px; margin-bottom: 12px; line-height: 1.5; }
+.ex-board-mini {
+  width: 100%; aspect-ratio: 1;
+  display: grid; grid-template-columns: repeat(8, 1fr);
+  border: 1px solid var(--border); border-radius: 4px; overflow: hidden;
+  margin-bottom: 12px;
+}
+.ex-sq { display: flex; align-items: center; justify-content: center; font-size: 13px; }
+.ex-sq.light { background: #f0d9b5; }
+.ex-sq.dark { background: #b58863; }
+.ex-sq .piece-black { color: #1a1a1a; text-shadow: 0 0 2px rgba(255,255,255,0.4); }
+.ex-sq .piece-white { color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
+.ex-meta { display: flex; align-items: center; justify-content: space-between; }
+.ex-diff {
+  font-size: 10px; padding: 2px 8px; border-radius: 10px; font-weight: 600;
+}
+.ex-diff.easy { background: rgba(76,175,125,0.2); color: var(--green); }
+.ex-diff.medium { background: rgba(201,162,39,0.2); color: var(--gold); }
+.ex-diff.hard { background: rgba(224,82,82,0.2); color: var(--red); }
+.ex-diff.expert { background: rgba(139,92,246,0.2); color: var(--accent); }
+.ex-solved { font-size: 10px; color: var(--gray); }
+.ex-solved.done { color: var(--green); }
+
+/* Exercise modal */
+.ex-modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+  display: none; align-items: center; justify-content: center; z-index: 200;
+}
+.ex-modal-overlay.open { display: flex; }
+.ex-modal {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; padding: 28px;
+  width: 90%; max-width: 800px;
+  display: flex; gap: 24px; align-items: flex-start;
+}
+.ex-modal-board {
+  flex-shrink: 0;
+}
+#ex-board {
+  display: grid; grid-template-columns: repeat(8, 1fr);
+  border: 2px solid var(--border); border-radius: 2px; overflow: hidden;
+  box-shadow: 0 12px 40px rgba(0,0,0,.6);
+  user-select: none;
+}
+#ex-board .sq {
+  width: 56px; height: 56px; font-size: 36px;
+}
+.ex-modal-info { flex: 1; }
+.ex-modal-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 22px; color: var(--gold); margin-bottom: 8px;
+}
+.ex-modal-desc { color: var(--gray); font-size: 12px; line-height: 1.6; margin-bottom: 16px; }
+.ex-hint-box {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 12px; margin-bottom: 12px;
+  font-size: 11px; color: var(--gray); display: none;
+}
+.ex-hint-box.visible { display: block; }
+.ex-hint-box strong { color: var(--gold); }
+.ex-status-msg {
+  padding: 10px 14px; border-radius: 8px; margin-bottom: 12px;
+  font-size: 12px; display: none;
+}
+.ex-status-msg.correct { background: rgba(76,175,125,0.15); border: 1px solid var(--green); color: var(--green); display: block; }
+.ex-status-msg.wrong { background: rgba(224,82,82,0.15); border: 1px solid var(--red); color: var(--red); display: block; }
+.ex-modal-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+.ex-turn-indicator {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 12px; margin-bottom: 12px;
+  font-size: 12px; display: flex; align-items: center; gap: 8px;
+}
+.turn-dot {
+  width: 12px; height: 12px; border-radius: 50%;
+  border: 2px solid var(--border);
+}
+.turn-dot.white { background: #f0ede6; }
+.turn-dot.black { background: #1a1a1a; }
+.ex-ai-thinking {
+  color: var(--gray); font-size: 11px;
+  animation: blink 1s infinite;
+  display: none;
+}
+.ex-ai-thinking.visible { display: block; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+/* ============ LEADERBOARD TAB ============ */
+#tab-leaderboard {
+  flex-direction: column; padding: 32px 48px;
+}
+.page-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 36px; font-weight: 900;
+  color: var(--gold); margin-bottom: 6px;
+}
+.page-sub { color: var(--gray); margin-bottom: 24px; font-size: 12px; }
+.city-tabs { display: flex; gap: 6px; margin-bottom: 20px; flex-wrap: wrap; }
+.city-tab {
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--gray); padding: 5px 14px; border-radius: 20px;
+  cursor: pointer; font-family: inherit; font-size: 11px; transition: all .15s;
+}
+.city-tab:hover, .city-tab.active {
+  border-color: var(--gold); color: var(--gold); background: var(--surface2);
+}
+.lb-table { width: 100%; border-collapse: collapse; }
+.lb-table th {
+  color: var(--gray); font-size: 11px; text-align: left;
+  padding: 8px 12px; border-bottom: 1px solid var(--border);
+  font-weight: 400;
+}
+.lb-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.lb-table tr:hover td { background: var(--surface2); }
+.rank-1 { color: #ffd700; font-size: 16px; }
+.rank-2 { color: #c0c0c0; font-size: 15px; }
+.rank-3 { color: #cd7f32; font-size: 14px; }
+.rank-num { color: var(--gray); }
+.player-name { color: var(--white); font-weight: 600; }
+.player-flag { margin-right: 6px; }
+.rating-badge {
+  background: var(--surface2); border: 1px solid var(--gold-dim);
+  color: var(--gold); padding: 2px 8px; border-radius: 10px; font-size: 11px;
+}
+.win-rate { color: var(--green); }
+.streak { color: var(--accent); }
+
+/* ============ SHOP TAB ============ */
+#tab-shop {
+  flex-direction: column; padding: 32px 48px;
+}
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+.shop-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 16px; text-align: center;
+  transition: all .2s; cursor: pointer;
+}
+.shop-card:hover { border-color: var(--gold-dim); transform: translateY(-2px); }
+.shop-card .preview { font-size: 48px; margin-bottom: 8px; }
+.shop-card .skin-name { font-family: 'Playfair Display', serif; font-size: 15px; color: var(--white); }
+.shop-card .skin-desc { color: var(--gray); font-size: 10px; margin: 4px 0 10px; }
+.shop-card .price { color: var(--gold); font-size: 12px; }
+.shop-card .owned { color: var(--green); font-size: 11px; }
+.shop-card.pro-only { border-color: var(--accent); }
+
+/* ============ MULTIPLAYER TAB ============ */
+#tab-multi {
+  flex-direction: column; align-items: center;
+  padding: 60px 24px;
+}
+.multi-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; padding: 32px; max-width: 480px; width: 100%;
+  text-align: center;
+}
+.multi-card h2 {
+  font-family: 'Playfair Display', serif; font-size: 24px;
+  color: var(--gold); margin-bottom: 8px;
+}
+.multi-card p { color: var(--gray); font-size: 12px; margin-bottom: 20px; }
+.invite-link {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 14px;
+  color: var(--blue); font-size: 11px; word-break: break-all;
+  margin-bottom: 12px; text-align: left;
+}
+.live-games {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 16px;
+  max-width: 600px; width: 100%; margin-top: 24px;
+}
+.live-game-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 11px;
+}
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 8px; animation: pulse 1.5s infinite; display:inline-block; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* PRO MODAL */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.8);
+  display: none;
+  align-items: center; justify-content: center; z-index: 999;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--surface); border: 1px solid var(--gold-dim);
+  border-radius: 16px; padding: 32px; max-width: 420px; width: 90%;
+  text-align: center;
+}
+.modal h2 { font-family: 'Playfair Display', serif; font-size: 26px; color: var(--gold); margin-bottom: 8px; }
+.modal p { color: var(--gray); font-size: 12px; margin-bottom: 20px; line-height: 1.6; }
+.pro-features { text-align: left; margin-bottom: 20px; }
+.pro-features li { color: var(--white); font-size: 11px; margin-bottom: 6px; list-style: none; }
+.pro-features li::before { content: '✦ '; color: var(--gold); }
+.price-display { font-size: 28px; font-weight: 700; color: var(--gold); margin-bottom: 4px; }
+.price-sub { font-size: 10px; color: var(--gray); margin-bottom: 16px; }
+.modal-close { background: none; border: none; color: var(--gray); cursor: pointer; font-size: 20px; float: right; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* ============ AUTH SCREEN ============ */
+#auth-screen {
+  position: fixed; inset: 0; z-index: 2000;
+  background: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+}
+#auth-screen.hidden { display: none; }
+.auth-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 20px; padding: 40px; width: 380px;
+  box-shadow: 0 30px 80px rgba(0,0,0,0.6);
+}
+.auth-logo {
+  font-family: 'Playfair Display', serif;
+  font-size: 30px; font-weight: 900;
+  color: var(--gold); text-align: center; margin-bottom: 4px;
+}
+.auth-logo span { color: var(--white); }
+.auth-sub { text-align: center; color: var(--gray); font-size: 11px; margin-bottom: 28px; }
+.auth-tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+.auth-tab-btn {
+  flex: 1; background: none; border: none; color: var(--gray);
+  font-family: inherit; font-size: 12px; padding: 10px; cursor: pointer;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all .2s;
+}
+.auth-tab-btn.active { color: var(--gold); border-bottom-color: var(--gold); }
+.auth-field { margin-bottom: 14px; }
+.auth-field label { display: block; font-size: 10px; color: var(--gray); margin-bottom: 5px; letter-spacing: 0.5px; text-transform: uppercase; }
+.auth-field input {
+  width: 100%; background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 12px; color: var(--white);
+  font-family: inherit; font-size: 12px; transition: border .2s; outline: none;
+}
+.auth-field input:focus { border-color: var(--gold); }
+.auth-field input::placeholder { color: var(--gray); }
+.auth-btn {
+  width: 100%; background: var(--gold); color: #1a1000;
+  border: none; border-radius: 8px; padding: 12px;
+  font-family: inherit; font-size: 13px; font-weight: 700;
+  cursor: pointer; transition: background .15s; margin-top: 4px;
+}
+.auth-btn:hover { background: var(--gold-light); }
+.auth-error { color: var(--red); font-size: 11px; text-align: center; margin-top: 10px; min-height: 16px; }
+.auth-success { color: var(--green); font-size: 11px; text-align: center; margin-top: 10px; min-height: 16px; }
+.auth-divider { text-align: center; color: var(--gray); font-size: 10px; margin: 14px 0; position: relative; }
+.auth-divider::before, .auth-divider::after {
+  content: ''; position: absolute; top: 50%; width: 40%; height: 1px; background: var(--border);
+}
+.auth-divider::before { left: 0; } .auth-divider::after { right: 0; }
+.auth-guest-btn {
+  width: 100%; background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px; color: var(--gray);
+  font-family: inherit; font-size: 11px; cursor: pointer; transition: all .15s;
+}
+.auth-guest-btn:hover { border-color: var(--gray); color: var(--white); }
+
+/* User info in header */
+.user-avatar-btn {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--gold), var(--accent));
+  border: none; color: #fff; font-size: 12px; font-weight: 700;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  font-family: inherit; position: relative;
+}
+.user-dropdown {
+  position: absolute; top: 42px; right: 0;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 8px; min-width: 160px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  display: none; z-index: 500;
+}
+.user-dropdown.open { display: block; }
+.user-dropdown-name { font-size: 12px; color: var(--white); padding: 6px 8px; font-weight: 600; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+.user-dropdown-email { font-size: 10px; color: var(--gray); padding: 0 8px 8px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.user-dropdown button {
+  width: 100%; background: none; border: none; color: var(--gray);
+  font-family: inherit; font-size: 11px; text-align: left;
+  padding: 6px 8px; border-radius: 6px; cursor: pointer; transition: all .15s;
+}
+.user-dropdown button:hover { background: var(--surface2); color: var(--white); }
+.user-dropdown button.danger { color: var(--red); }
+
+/* Cloud sync indicator */
+.sync-indicator {
+  font-size: 10px; color: var(--gray);
+  display: flex; align-items: center; gap: 4px;
+}
+.sync-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+.sync-dot.syncing { animation: pulse 1s infinite; background: var(--gold); }
+.sync-dot.offline { background: var(--red); }
+
+/* Promo Banner */
+.promo-banner {
+  background: linear-gradient(90deg, #1a1000, #2a1f00, #1a1000);
+  border-bottom: 1px solid var(--gold-dim);
+  padding: 6px 24px; font-size: 11px; color: var(--gold-light);
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+}
+.promo-banner .close-promo { background: none; border: none; color: var(--gray); cursor: pointer; margin-left: 12px; }
+
+/* PROMOTION DIALOG */
+.promotion-modal {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+  display: none; align-items: center; justify-content: center; z-index: 500;
+}
+.promotion-modal.open { display: flex; }
+.promotion-box {
+  background: var(--surface); border: 1px solid var(--gold-dim);
+  border-radius: 12px; padding: 20px; text-align: center;
+}
+.promotion-box h3 { color: var(--gold); font-family: 'Playfair Display', serif; margin-bottom: 14px; }
+.promo-pieces { display: flex; gap: 12px; justify-content: center; }
+.promo-piece-btn {
+  width: 60px; height: 60px; font-size: 38px;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; cursor: pointer; display: flex;
+  align-items: center; justify-content: center; transition: all .15s;
+}
+.promo-piece-btn:hover { border-color: var(--gold); background: var(--surface); }
+</style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">Chess<span>KZ</span></div>
+    <div class="auth-sub">Казахстанская шахматная платформа</div>
+    <div class="auth-tabs">
+      <button class="auth-tab-btn active" onclick="switchAuthTab('login',this)">Войти</button>
+      <button class="auth-tab-btn" onclick="switchAuthTab('register',this)">Регистрация</button>
+    </div>
+
+    <!-- LOGIN FORM -->
+    <div id="auth-login-form">
+      <div class="auth-field">
+        <label>Email</label>
+        <input type="email" id="login-email" placeholder="your@email.com">
+      </div>
+      <div class="auth-field">
+        <label>Пароль</label>
+        <input type="password" id="login-password" placeholder="••••••••">
+      </div>
+      <button class="auth-btn" onclick="doLogin()">Войти</button>
+      <div id="login-msg" class="auth-error"></div>
+    </div>
+
+    <!-- REGISTER FORM -->
+    <div id="auth-register-form" style="display:none">
+      <div class="auth-field">
+        <label>Имя пользователя</label>
+        <input type="text" id="reg-username" placeholder="AlmatyKing_91">
+      </div>
+      <div class="auth-field">
+        <label>Email</label>
+        <input type="email" id="reg-email" placeholder="your@email.com">
+      </div>
+      <div class="auth-field">
+        <label>Пароль</label>
+        <input type="password" id="reg-password" placeholder="Минимум 6 символов">
+      </div>
+      <button class="auth-btn" onclick="doRegister()">Создать аккаунт</button>
+      <div id="reg-msg" class="auth-error"></div>
+    </div>
+
+    <div class="auth-divider">или</div>
+    <button class="auth-guest-btn" onclick="doGuest()">👤 Продолжить как гость</button>
+  </div>
+</div>
+
+<!-- PROMO BANNER -->
+<div class="promo-banner" id="promoBanner">
+  ⚡ Только сейчас — 50% скидка на Pro! Осталось: <span id="promo-timer">11:47</span>
+  &nbsp;·&nbsp; <button class="btn primary" onclick="openPro()" style="padding:3px 12px;font-size:11px">Получить Pro</button>
+  <button class="close-promo" onclick="document.getElementById('promoBanner').remove()">✕</button>
+</div>
+
+<header>
+  <div class="logo">Chess<span>KZ</span></div>
+  <nav>
+    <button class="active" onclick="switchTab('game', this)">♟ Играть</button>
+    <button onclick="switchTab('exercises', this)">🧩 Упражнения</button>
+    <button onclick="switchTab('leaderboard', this)">🏆 Рейтинг</button>
+    <button onclick="switchTab('multi', this)">🌐 Мультиплеер</button>
+    <button onclick="switchTab('shop', this)">🛍 Магазин</button>
+  </nav>
+  <div class="header-right">
+    <div class="sync-indicator" id="sync-indicator">
+      <div class="sync-dot" id="sync-dot"></div>
+      <span id="sync-text">Облако</span>
+    </div>
+    <div class="coins">💰 <span id="user-coins">1,240</span> KZT</div>
+    <button class="btn-pro" onclick="openPro()">👑 Upgrade to Pro</button>
+    <div style="position:relative">
+      <button class="user-avatar-btn" id="user-avatar-btn" onclick="toggleUserDropdown()">A</button>
+      <div class="user-dropdown" id="user-dropdown">
+        <div class="user-dropdown-name" id="dd-username">Гость</div>
+        <div class="user-dropdown-email" id="dd-email">guest@chesskz</div>
+        <button onclick="switchTab('leaderboard', document.querySelectorAll('nav button')[2])">🏆 Мой рейтинг</button>
+        <button onclick="syncToCloud()">☁️ Синхронизировать</button>
+        <button class="danger" onclick="doLogout()">🚪 Выйти</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- GAME TAB -->
+<div id="tab-game" class="tab-content active">
+
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+    <div class="player-card">
+      <div class="avatar">🤖</div>
+      <div class="name" id="opponent-name">Stockfish AI</div>
+      <div class="rating">★ 1842 Эло</div>
+      <div class="captured" id="white-captured"></div>
+    </div>
+    <div class="clock-display" id="clock-black">
+      <div style="font-size:9px;color:var(--gray);margin-bottom:2px">ПРОТИВНИК</div>
+      <div class="time" id="time-black">10:00</div>
+    </div>
+    
+    <div class="panel-section">
+      <h3>Режим игры</h3>
+      <div class="mode-grid">
+        <button class="mode-btn active" onclick="setMode('ai',this)"><span class="icon">🤖</span>vs AI</button>
+        <button class="mode-btn" onclick="setMode('friend',this)"><span class="icon">👥</span>Друг</button>
+        <button class="mode-btn" onclick="setMode('blitz',this)"><span class="icon">⚡</span>Блиц</button>
+        <button class="mode-btn" onclick="setMode('puzzle',this)"><span class="icon">🧩</span>Паззл</button>
+      </div>
+    </div>
+
+    <div class="clock-display" id="clock-white" style="margin-top:auto">
+      <div style="font-size:9px;color:var(--gray);margin-bottom:2px">ВЫ</div>
+      <div class="time" id="time-white">10:00</div>
+    </div>
+    <div class="player-card" style="border-top:1px solid var(--border);border-bottom:none">
+      <div class="avatar" style="background:linear-gradient(135deg,#c9a227,#7a6015)">♚</div>
+      <div class="name">AlmatyKing_91</div>
+      <div class="rating">★ 1547 Эло</div>
+      <div class="captured" id="black-captured"></div>
+    </div>
+
+    <div class="game-controls">
+      <button class="btn primary" id="new-game-btn" onclick="newGame()">Новая игра</button>
+      <button class="btn" onclick="flipBoard()">⇅ Повернуть</button>
+      <button class="btn danger" onclick="resignGame()">⚑ Сдаться</button>
+    </div>
+  </div>
+
+  <!-- BOARD AREA -->
+  <div class="board-area">
+    <div class="status-bar" id="status-bar">
+      Ваш ход. Играйте белыми.
+    </div>
+    <div class="board-wrap">
+      <div class="coords-left" id="coords-left">
+        <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+      </div>
+      <div id="board"></div>
+      <div class="coords-bottom" id="coords-bottom">
+        <span style="width:72px;text-align:center">a</span>
+        <span style="width:72px;text-align:center">b</span>
+        <span style="width:72px;text-align:center">c</span>
+        <span style="width:72px;text-align:center">d</span>
+        <span style="width:72px;text-align:center">e</span>
+        <span style="width:72px;text-align:center">f</span>
+        <span style="width:72px;text-align:center">g</span>
+        <span style="width:72px;text-align:center">h</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="panel-section">
+      <h3>История ходов</h3>
+      <div class="move-list" id="move-list"></div>
+    </div>
+    <div class="panel-section" style="flex:1">
+      <h3>🧠 AI Coach</h3>
+      <div class="coach-box" id="coach-box">
+        <span class="coach-msg">Начните игру, и я буду анализировать ваши ходы в реальном времени.</span>
+      </div>
+    </div>
+    <div class="panel-section">
+      <h3>Статистика партии</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px">
+        <div>Ходов: <span id="stat-moves" style="color:var(--gold)">0</span></div>
+        <div>Взято: <span id="stat-captured" style="color:var(--red)">0</span></div>
+        <div>Точность: <span id="stat-accuracy" style="color:var(--green)">—</span></div>
+        <div>Фаза: <span id="stat-phase" style="color:var(--accent)">Дебют</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EXERCISES TAB -->
+<div id="tab-exercises" class="tab-content" style="display:none;flex-direction:column;padding:32px 48px">
+  <div class="ex-header">
+    <div class="page-title">🧩 Упражнения</div>
+    <div class="page-sub">Тактика, эндшпиль, миттельшпиль — развивайте своё мастерство</div>
+  </div>
+  <div class="ex-filter">
+    <button class="ex-filter-btn active" data-cat="all" onclick="filterExercises('all',this)">Все</button>
+    <button class="ex-filter-btn" data-cat="opening" onclick="filterExercises('opening',this)">Дебют</button>
+    <button class="ex-filter-btn" data-cat="middlegame" onclick="filterExercises('middlegame',this)">Миттельшпиль</button>
+    <button class="ex-filter-btn" data-cat="endgame" onclick="filterExercises('endgame',this)">Эндшпиль</button>
+    <button class="ex-filter-btn" data-cat="tactics" onclick="filterExercises('tactics',this)">Тактика</button>
+    <button class="ex-filter-btn" data-cat="checkmate" onclick="filterExercises('checkmate',this)">Мат</button>
+  </div>
+  <div class="ex-grid" id="ex-grid"></div>
+</div>
+
+<!-- LEADERBOARD TAB -->
+<div id="tab-leaderboard" class="tab-content" style="display:none">
+  <div class="page-title">🏆 Глобальный Рейтинг</div>
+  <div class="page-sub">Топ игроков по городам Казахстана и мира</div>
+  <div class="city-tabs" id="city-tabs">
+    <button class="city-tab active" onclick="filterCity('Все',this)">🌍 Все</button>
+    <button class="city-tab" onclick="filterCity('Алматы',this)">🏙 Алматы</button>
+    <button class="city-tab" onclick="filterCity('Астана',this)">🏛 Астана</button>
+    <button class="city-tab" onclick="filterCity('Шымкент',this)">🌿 Шымкент</button>
+    <button class="city-tab" onclick="filterCity('Атырау',this)">⛽ Атырау</button>
+    <button class="city-tab" onclick="filterCity('World',this)">🌐 Мировые</button>
+  </div>
+  <table class="lb-table">
+    <thead>
+      <tr>
+        <th>#</th><th>Игрок</th><th>Город</th><th>Рейтинг</th>
+        <th>Победы</th><th>Win%</th><th>Серия</th>
+      </tr>
+    </thead>
+    <tbody id="lb-body"></tbody>
+  </table>
+</div>
+
+<!-- MULTIPLAYER TAB -->
+<div id="tab-multi" class="tab-content" style="display:none;flex-direction:column;align-items:center;padding:60px 24px">
+  <div class="multi-card">
+    <h2>🌐 Мультиплеер</h2>
+    <p>Играйте с другом по ссылке — без регистрации, прямо сейчас.</p>
+    <div class="invite-link" id="invite-link">https://chesskz.kz/play/room/KZ-<span id="room-code">loading...</span></div>
+    <button class="btn primary" onclick="copyLink()" style="width:100%;margin-bottom:8px">📋 Скопировать ссылку</button>
+    <button class="btn" onclick="generateRoom()" style="width:100%">🎲 Новая комната</button>
+    <div style="margin-top:16px;font-size:11px;color:var(--gray)">
+      Статус: <span id="ws-status" style="color:var(--green)">● Сервер онлайн</span>
+    </div>
+  </div>
+  <div class="live-games">
+    <div style="font-family:'Playfair Display',serif;color:var(--gold);font-size:16px;margin-bottom:12px">Идущие игры</div>
+    <div id="live-games-list"></div>
+  </div>
+</div>
+
+<!-- SHOP TAB -->
+<div id="tab-shop" class="tab-content" style="display:none;flex-direction:column;padding:32px 48px">
+  <div class="page-title">🛍 Магазин скинов</div>
+  <div class="page-sub">Кастомизируйте ваши фигуры. Покупайте за KZT-коины.</div>
+  <div class="shop-grid" id="shop-grid"></div>
+</div>
+
+<!-- PRO MODAL -->
+<div class="modal-overlay" id="pro-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closePro()">✕</button>
+    <div style="font-size:36px;margin-bottom:8px">👑</div>
+    <h2>ChessKZ Pro</h2>
+    <p>Разблокируйте весь потенциал платформы</p>
+    <ul class="pro-features">
+      <li>Неограниченный AI Coach с детальным анализом</li>
+      <li>Эксклюзивные скины фигур (Altyn, Dark Knight)</li>
+      <li>Приоритетный поиск соперника в мультиплеере</li>
+      <li>Расширенная статистика и тренды</li>
+      <li>Убрать рекламу и баннеры</li>
+      <li>Специальный значок 👑 в рейтинге</li>
+    </ul>
+    <div class="price-display">1,990 ₸ <span style="font-size:16px;color:var(--gray);text-decoration:line-through">3,980 ₸</span></div>
+    <div class="price-sub">в месяц · отменить в любой момент</div>
+    <button class="btn primary" style="width:100%;padding:12px" onclick="alert('Перенаправление на оплату через Stripe...')">
+      Купить Pro — 1,990 ₸/мес
+    </button>
+    <div style="font-size:10px;color:var(--gray);margin-top:8px">Оплата через Stripe · Безопасно · 7 дней бесплатно</div>
+  </div>
+</div>
+
+<!-- EXERCISE MODAL -->
+<div class="ex-modal-overlay" id="ex-modal">
+  <div class="ex-modal">
+    <div class="ex-modal-board">
+      <div id="ex-board"></div>
+    </div>
+    <div class="ex-modal-info">
+      <div class="ex-modal-title" id="ex-modal-title">Упражнение</div>
+      <div class="ex-modal-desc" id="ex-modal-desc"></div>
+      <div class="ex-turn-indicator" id="ex-turn-indicator">
+        <div class="turn-dot white" id="ex-turn-dot"></div>
+        <span id="ex-turn-text">Ход белых</span>
+      </div>
+      <div class="ex-status-msg" id="ex-status-msg"></div>
+      <div class="ex-ai-thinking" id="ex-ai-thinking">⏳ Чёрные думают...</div>
+      <div class="ex-hint-box" id="ex-hint-box">
+        <strong>💡 Подсказка:</strong> <span id="ex-hint-text"></span>
+      </div>
+      <div class="ex-modal-controls">
+        <button class="btn primary" onclick="closeExModal()">← Назад</button>
+        <button class="btn" onclick="showExHint()">💡 Подсказка</button>
+        <button class="btn" onclick="resetExercise()">↺ Сначала</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PROMOTION DIALOG -->
+<div class="promotion-modal" id="promo-dialog">
+  <div class="promotion-box">
+    <h3>Превращение пешки</h3>
+    <p style="color:var(--gray);font-size:11px;margin-bottom:14px">Выберите фигуру:</p>
+    <div class="promo-pieces" id="promo-pieces"></div>
+  </div>
+</div>
+
+<script defer src="script.js"></script>
+</body>
+</html>
